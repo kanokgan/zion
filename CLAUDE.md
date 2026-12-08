@@ -42,7 +42,7 @@ I'm a software engineer, so skip basic programming explanations. Do teach infra,
 - Machine names: `<os>-<nickname>`, lowercase, e.g. `macos-mini`, `macos-m5`, `ubuntu-extreme`. The same name is used for the `hosts/` folder, the Tailscale device, and the Cloudflare tunnel.
 - Cluster names: the machine's nickname, not its role (`extreme`, `mini`), because roles swap ([ADR 0009](docs/decisions/0009-rebuild-lenovo-in-place.md)). The mini's cluster was renamed from `zion` on 2026-10-20 (the Lima VM and k3s node keep the name `zion`).
 - Tailscale names of pods (sidecars, tailnet-only, for debugging one specific instance): `<machine>-<app>`, e.g. `ubuntu-extreme-immich` (was `<app>-<machine>` until 2026-11-21). The production name of a service is its `kanokgan.com` hostname, served by whichever machine is primary.
-- Public access: `cloudflared` runs on the host of each machine, in a tunnel named after the machine, and reaches apps on NodePorts on localhost (Immich 30283, Actual 30506, Obsidian 30320; 30300 was SilverBullet's). Hostnames are moved between tunnels in the Cloudflare dashboard at a cutover; one hostname belongs to one tunnel.
+- Public access: `cloudflared` runs on the host of each machine, in a tunnel named after the machine, and reaches apps on NodePorts on localhost (Immich 30283, Actual 30506, Obsidian 30320, Oracle MCP 30330 reserved, not deployed yet; 30300 was SilverBullet's). Hostnames are moved between tunnels in the Cloudflare dashboard at a cutover; one hostname belongs to one tunnel.
 - One writer per data path: a NAS folder is written by one machine at a time, and a service's old instance is scaled to 0 before the new one starts.
 - One namespace per app (or per logical group); consistent labels and naming
 - Labels on every resource: `app.kubernetes.io/name`, `app.kubernetes.io/instance`, and `app.kubernetes.io/part-of: zion-lab`
@@ -51,7 +51,7 @@ I'm a software engineer, so skip basic programming explanations. Do teach infra,
 - Ingress/DNS/TLS: the pattern above works today; the ADR that formalises it is still pending
 - Record significant decisions as short ADRs (`docs/decisions/NNNN-title.md`): context, decision, alternatives, consequences
 - Commit messages: `<scope>: <summary>`, one logical change per commit
-- Pending ADRs: ingress/DNS/TLS, NAS storage pattern, backups, FileVault on the mini (unattended boot vs disk encryption), read-only access for Lens and Claude. Monitoring is decided: [ADR 0010](docs/decisions/0010-monitoring.md)
+- Pending ADRs: ingress/DNS/TLS, NAS storage pattern, backups, FileVault on the mini (unattended boot vs disk encryption), read-only cluster access for Lens and Claude Code. Decided: monitoring ([ADR 0010](docs/decisions/0010-monitoring.md)), claude.ai's read-only access to the TheOracle vault ([ADR 0012](docs/decisions/0012-claude-access-to-theoracle-via-mcp.md))
 
 ## How to work with me
 - **Ask what mode I'm in if it's unclear:**

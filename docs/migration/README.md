@@ -81,6 +81,8 @@ Immich and the Lenovo:
 Notes stack:
 - [ ] SilverBullet removal (2026-11-23): tunnel route and DNS record, Tailscale devices, the host backup timer, and the files it left in the vault folder root ([silverbullet.md](../services/silverbullet.md), "Retired").
 - [ ] Syncthing: back up `/srv/syncthing/config`. Obsidian vault: decide on a nightly NAS copy.
+- [ ] TheOracle (2026-12-08) replaces Zion: migrate notes, then remove the Zion mount and `vault/Zion` ([obsidian.md](../services/obsidian.md)).
+- [ ] Oracle MCP ([ADR 0012](../decisions/0012-claude-access-to-theoracle-via-mcp.md)): build it. Candidate after the 2026-12-08 comparison: `markdown-vault-mcp` `v8.0.0` (multi-arch image, bearer token, read-only mode, in-memory FTS5 index); the Rust `obsidian-mcp` has no image and its authenticated HTTP mode only listens on localhost. Check before building: state/index paths off the vault, the entrypoint's ownership change under `/data`, `readOnlyRootFilesystem`.
 
 Monitoring ([ADR 0010](../decisions/0010-monitoring.md), [service doc](../services/monitoring.md)):
 - [ ] Stage 3: Immich and backup-job metrics (the NAS jobs must write a last-success timestamp), dashboards in Git.
