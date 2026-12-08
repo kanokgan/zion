@@ -5,7 +5,7 @@ Things that run directly on macOS, outside the Lima VM and outside Flux (ADR 000
 ## Installed
 | What | How installed | Notes |
 |---|---|---|
-| Plex Media Server | app: `/Applications/Plex Media Server.app` | exposed as `plex.kanokgan.com` via the `macos-mini` tunnel, service URL `http://localhost:32400` |
+| Plex Media Server | app: `/Applications/Plex Media Server.app` | exposed as `plex.kanokgan.com` via the `macos-mini` tunnel, service URL `http://localhost:32400`. Data: `~/Library/Application Support/Plex Media Server` and the settings plist `~/Library/Preferences/com.plexapp.plexmediaserver.plist` (holds the Plex account token, never paste it). **Moving to the Lenovo** ([ADR 0013](../../docs/decisions/0013-plex-on-extreme.md), [plex.md](../../docs/services/plex.md)): after the cutover this copy stays installed, quit and with its data kept, as the fallback until it is retired. Do not start it while the Lenovo's Plex serves |
 | Jellyfin | app: `/Applications/Jellyfin.app` | exposed as `jellyfin.kanokgan.com` via the `macos-mini` tunnel, service URL `http://localhost:8096` (the Lenovo's old `home-brain` tunnel, which had a `jellyfin` route, was deleted on 2026-10-21) |
 | cloudflared | Homebrew `cloudflared` (version 2026.10.5 on 2026-10-28; autoupdate off, bump by hand: [docs/runbooks/upgrading-cloudflared.md](../../docs/runbooks/upgrading-cloudflared.md)) | system LaunchDaemon `/Library/LaunchDaemons/com.cloudflare.cloudflared.plist`, runs `tunnel run --token-file ...`; tunnel `macos-mini`; token file is outside the repo and never committed |
 | Public hostnames (tunnel `macos-mini`) | Cloudflare dashboard | `plex.kanokgan.com` and `jellyfin.kanokgan.com` only (rows above). `immich.kanokgan.com` and `actual.kanokgan.com` are on the Lenovo's tunnel `ubuntu-extreme`; the mini's copies of them are reachable on the tailnet only. The Lima port forwards for the NodePorts (see `lima/zion.yaml`) stay in place for a future failover |
@@ -23,8 +23,8 @@ Autostart is not set up yet. Candidate: `limactl start-at-login zion` (a launchd
 
 ## To find out and record
 - Whether Plex and Jellyfin are meant to be running now, and how they start (login item, launchd, manual). Both were not listening on 2026-10-12.
-- Where each keeps its config/database and where its media is mounted (NAS over SMB, which path).
-- How they are backed up and how a restore works.
+- Jellyfin: where it keeps its config/database. Both: where the media is mounted (NAS over SMB, which path); for Plex this is needed for the move (each library's folder paths, [plex.md](../../docs/services/plex.md) runbook step 2).
+- How they are backed up and how a restore works. Plex: a one-off cold backup before the move (plex.md, layer 1); Jellyfin: nothing yet.
 - Whether the apps start by themselves after a login (FileVault is on, so nothing here starts until the disk is unlocked).
 
 ## Not in Git by design

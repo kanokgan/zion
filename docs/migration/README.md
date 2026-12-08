@@ -4,9 +4,9 @@ Rebuilding Zion Lab from the ad hoc setup into a Git-managed, reproducible one. 
 
 Never two instances writable against the same data. Clusters are named after the machine (`extreme`, `mini`), not the role.
 
-Last updated: 2026-10-29
+Last updated: 2026-12-08
 
-**Where things are:** the migration is done. Everything below runs on `extreme` from this repo, except Plex and Jellyfin (native on the mini, ADR 0008). The mini keeps old copies of Immich and Actual on purpose and is meant to become the Immich standby once a refresh procedure exists (ADR 0004). What is left is hardening, documentation and the open items at the bottom.
+**Where things are:** the migration is done. Everything below runs on `extreme` from this repo, except Plex and Jellyfin (native on the mini, ADR 0008). Plex is moving to `extreme` ([ADR 0013](../decisions/0013-plex-on-extreme.md), proposed 2026-12-08); Jellyfin stays on the mini for now. The mini keeps old copies of Immich and Actual on purpose and is meant to become the Immich standby once a refresh procedure exists (ADR 0004). What is left is hardening, documentation and the open items at the bottom.
 
 ## Services
 
@@ -19,7 +19,8 @@ Last updated: 2026-10-29
 | Syncthing | `extreme`, tailnet only; the Obsidian vault is joined and syncing | Config in `/srv/syncthing/config` is not backed up yet | Not done | [syncthing.md](../services/syncthing.md) |
 | Monitoring | `extreme` (stages 1 and 2 live) | Prometheus data is disposable, Grafana is stateless (ADR 0010) | n/a | [monitoring.md](../services/monitoring.md) |
 | GitHub mirror (backup of all GitHub repos, not a migrated service) | host timer on `ubuntu-extreme` (since 2026-11-13) | Bare mirrors with LFS, nightly to the NAS (05:00, ADR 0011) | Offline clone + `git lfs pull` from the NAS copy on the Mac, all 170 LFS objects present: 2026-11-13 | [github-mirror.md](../services/github-mirror.md) |
-| Plex, Jellyfin | native on the mini (ADR 0008) | Unknown: how they start, where config lives and how it is backed up are still to be recorded in [hosts/macos-mini/](../../hosts/macos-mini/README.md) | No | not in Kubernetes |
+| Plex | native on the mini (ADR 0008); **moving to `extreme`** (ADR 0013, proposed): docs done; paused until the Lenovo's second NVMe is installed, then manifests, backup job and cutover | None designed yet; planned: cold backup of the mac's data before the move, then Plex's own DB backup plus a nightly Lenovo to NAS job | No | [plex.md](../services/plex.md) |
+| Jellyfin | native on the mini (ADR 0008); stays there for now, future undecided | Unknown: how it starts, where config lives and how it is backed up are still to be recorded in [hosts/macos-mini/](../../hosts/macos-mini/README.md) | No | not in Kubernetes |
 
 Not a migration, but worth knowing: SilverBullet was found unsuitable (it needs plugins for basics) and was removed on 2026-11-23, once Obsidian in the browser had proven itself.
 
@@ -37,15 +38,17 @@ Found on `zion-old` and decided when it was wiped on 2026-10-17:
 | GitOps tool | accepted: Flux | 0005 |
 | Repo layout | accepted | 0006 |
 | Secrets | accepted: SOPS + age | 0007 |
-| Plex and Jellyfin | accepted: native on the mini | 0008 |
+| Plex and Jellyfin | accepted: native on the mini; partly superseded by 0013 (Plex) | 0008 |
 | Rebuild the Lenovo in place, clusters named after machines | accepted | 0009 |
 | Monitoring | accepted | 0010 |
 | GitHub backup as portable bare mirrors | accepted | 0011 |
+| claude.ai read-only access to the TheOracle vault (MCP) | accepted, not built yet | 0012 |
+| Plex on `extreme` | proposed | 0013 |
 | Ingress / DNS pattern (Tailscale + kanokgan.com) | undecided (the pattern works today) | - |
 | NAS storage pattern | undecided | - |
 | Backup approach | undecided | - |
 | FileVault on the mini (unattended boot vs disk encryption) | undecided | - |
-| Read-only access for Lens and Claude | undecided | - |
+| Read-only cluster access for Lens and Claude Code | undecided | - |
 
 ## Done
 
@@ -89,5 +92,13 @@ Monitoring ([ADR 0010](../decisions/0010-monitoring.md), [service doc](../servic
 - [ ] Stage 4: the mini, the overview dashboard over both data sources, the dead-man's switch.
 - [ ] Later: read-only Telegram bot, logs (Loki), file browsing, the web scraper.
 
+Plex to `extreme` ([ADR 0013](../decisions/0013-plex-on-extreme.md), [plex.md](../services/plex.md)):
+- [ ] Layer 1: cold backup of the mac's Plex data and plist to `ZionLabs/Plex/Backup/mac-cold-<date>/`, before anything else.
+- [ ] Layer 2: "Sync My Watch State and Ratings" on for every account, several days before the cutover.
+- [ ] Phase 2: manifests on the tailnet test endpoint (image, networking choice, NodePort, claim token handling); not listed in `apps/extreme/kustomization.yaml` until approved.
+- [ ] Phase 3: nightly `/srv/plex` to NAS job.
+- [ ] Gates: second NVMe installed; rehearsal with the cold backup on the test instance; two hardware transcodes while Immich ML runs.
+- [ ] Cutover, soak about 2 weeks, restore test from the NAS copy, retire the mac's Plex.
+
 Mac mini host:
-- [ ] Plex and Jellyfin: confirm how they start, where their config and media live, and how they are backed up (`hosts/macos-mini/`).
+- [ ] Jellyfin: decide its future (move to `extreme` too, keep native on the mini, or drop). Until then: confirm how it starts, where its config and media live, and how it is backed up (`hosts/macos-mini/`).

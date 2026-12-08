@@ -23,7 +23,8 @@ Two machines each run a single-node k3s cluster built from this repo: the Lenovo
 | Obsidian (browser) | `extreme`, behind Cloudflare Access ([doc](docs/services/obsidian.md)) | none |
 | Syncthing | `extreme`, tailnet only ([doc](docs/services/syncthing.md)) | none |
 | Monitoring | `extreme` ([doc](docs/services/monitoring.md), [ADR 0010](docs/decisions/0010-monitoring.md)) | not started |
-| Plex, Jellyfin | native macOS apps on the mini ([ADR 0008](docs/decisions/0008-native-media-servers-on-mini.md)) | same |
+| Plex | native macOS app on the mini ([ADR 0008](docs/decisions/0008-native-media-servers-on-mini.md)); moving to `extreme` ([ADR 0013](docs/decisions/0013-plex-on-extreme.md), proposed, [doc](docs/services/plex.md)) | serves production until the cutover, then stays installed and stopped as the fallback |
+| Jellyfin | native macOS app on the mini ([ADR 0008](docs/decisions/0008-native-media-servers-on-mini.md)) | same |
 
 History: the old Lenovo cluster (`zion-old`) was wiped on 2026-10-17 and rebuilt from this repo; Immich and Actual spent a few days on the mini and returned to the Lenovo by 2026-10-21. SilverBullet ran from 2026-10-25 to 2026-11-23 and was replaced by Obsidian in the browser; its manifests stay in `apps/` but are not deployed ([doc](docs/services/silverbullet.md)). The mini is meant to become a warm standby for Immich ([ADR 0004](docs/decisions/0004-mini-as-immich-standby.md)), but has no refresh procedure yet.
 
@@ -120,7 +121,7 @@ flowchart LR
 
 ### Where this is heading
 
-The mini becomes the warm standby for Immich once it has a tested refresh procedure (NAS to NVMe, then a database restore, after upgrading it to the Lenovo's Immich version). Monitoring is extended to the mini, and the Lenovo's storage grows with a second NVMe ([storage plan](hosts/ubuntu-extreme/README.md)). The open list is in the [tracker](docs/migration/README.md).
+The mini becomes the warm standby for Immich once it has a tested refresh procedure (NAS to NVMe, then a database restore, after upgrading it to the Lenovo's Immich version). Monitoring is extended to the mini, and the Lenovo's storage grows with a second NVMe ([storage plan](hosts/ubuntu-extreme/README.md)). After that, Plex moves to the Lenovo under Flux, with its library database (the household's watch history) carried over and backed up nightly to the NAS ([ADR 0013](docs/decisions/0013-plex-on-extreme.md)); the diagrams above change at its cutover. Jellyfin stays on the mini until its future is decided. The open list is in the [tracker](docs/migration/README.md).
 
 ## Repo map
 
