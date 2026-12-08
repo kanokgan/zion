@@ -41,7 +41,7 @@ Ignis has **no login**: anyone who reaches port 8080 can read, change or delete 
    - `obsidian-auth.sops.yaml`: `CUSTOM_USER` (a username) and `BASIC_AUTH_HASH`, a bcrypt hash of a long random password. Make the hash on the Mac without the password landing in shell history: `htpasswd -nBC 12 "" | tr -d ':\n'` (it prompts twice; macOS ships `htpasswd`), then `sops apps/extreme/obsidian/obsidian-auth.sops.yaml` and paste it as the value. Keep the password in your password manager.
    - `tailscale-auth.sops.yaml`: a Tailscale auth key (not ephemeral).
 4. **Check, commit, push:** `kubectl kustomize apps/extreme > /dev/null && echo ok`.
-5. **Test on the tailnet name** `https://ubuntu-extreme-obsidian.dove-komodo.ts.net`: the first start downloads Obsidian (a minute or two), then the vault `Zion` opens. If Ignis shows an empty vault, `vault/Zion` does not exist yet (Syncthing has not finished) and the kubelet created it empty: wait for Syncthing, then restart the pod.
+5. **Test on the tailnet name** `https://ubuntu-extreme-obsidian.dove-komodo.ts.net`: the first start downloads Obsidian (a minute or two), then the vaults `TheOracle` and `Zion` open. Each mounted vault folder (`vault/TheOracle`, `vault/Zion`) must exist and be owned by `kanokgan` **before** the pod starts: if it is missing, the kubelet creates it empty and owned by root, and Ignis shows an empty vault. Check with `ls -ld /srv/obsidian/vault/*/`. If one is missing, wait for Syncthing to create it (or `sudo rmdir` the empty root-owned one), then restart the pod.
 6. **Cloudflare Access first, then the route** (already in place; for a rebuild): in Cloudflare Zero Trust, Access, Applications, a self-hosted application for `obsidian.kanokgan.com` with one policy, Allow, Emails, your own address. Only then the public hostname `obsidian.kanokgan.com` -> `http://localhost:30320` on the tunnel `ubuntu-extreme`. Test in a private window: Cloudflare login, then the basic-auth prompt, then Obsidian. Repeat after any change to the application or the tunnel.
 
 ## Switch from linuxserver to Ignis (2026-11-13)
@@ -88,8 +88,9 @@ Versions live in the `images:` block of `apps/extreme/obsidian/kustomization.yam
 
 ## Open items
 
+- TheOracle (2026-12-08) replaces Zion: migrate notes, then remove the Zion mount and `vault/Zion`. Do not create vaults from Ignis's vault manager: anything outside a mounted subPath lands on the container's temporary disk and is lost on restart.
 - Switch done 2026-11-13 and working. Record how the hotkeys behave with the page installed as an app. First deploy mounted the whole Syncthing folder, which made Ignis create a stray `.obsidian/` at the Syncthing folder's root (removed after the mount was narrowed to `Zion/`).
 - Check that "Install page as app" works with basic auth in front. If the browser cannot fetch the web app manifest, exempt that one path from basic auth in the Caddyfile (it is still behind Cloudflare Access).
 - Decide whether a nightly NAS copy of the vault is needed on top of the other devices' copies.
 - Restore test (resync a vault from the other devices into an empty folder).
-- SilverBullet was removed on 2026-11-23. Check the Syncthing folder root (`ls -la /srv/obsidian/vault`) for files it created (outside `Zion/`) and delete them; the delete syncs to every device, which is the point.
+- SilverBullet was removed on 2026-11-23. Check the Syncthing folder root (`ls -la /srv/obsidian/vault`) for files it created (outside the vault folders) and delete them; the delete syncs to every device, which is the point.
