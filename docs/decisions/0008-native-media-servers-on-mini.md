@@ -1,6 +1,6 @@
 # 0008. Plex and Jellyfin run natively on the Mac mini
 
-- Status: accepted
+- Status: accepted, partly superseded by [0013](0013-plex-on-extreme.md) (Plex)
 - Date: 2026-10-12
 
 ## Context
@@ -25,3 +25,7 @@ Plex and Jellyfin stay native on the Mac mini and are not moved into Kubernetes.
 - The Lenovo's Jellyfin and its `home-brain` Jellyfin route are not migrated: the Lenovo is wiped and rebuilt from the repo later, so that Jellyfin's config and watch history are dropped. Until then, `jellyfin.kanokgan.com` must point at exactly one tunnel (it should be `macos-mini`).
 - ADR 0002's consequence about losing hardware transcoding is superseded for Plex and Jellyfin by this ADR.
 - If FileVault stays on, these also stay offline after a reboot until the disk is unlocked.
+
+## Update 2026-12-08
+- **Plex** moves to the Lenovo's cluster `extreme` under Flux ([ADR 0013](0013-plex-on-extreme.md), proposed; runbook in [plex.md](../services/plex.md)). Until the new server is verified and has soaked, the mini's Plex stays installed and stopped as the fallback; this ADR still describes it until it is retired.
+- **Jellyfin** is unchanged: it stays native on the mini. Its future is an open item in the [tracker](../migration/README.md).
