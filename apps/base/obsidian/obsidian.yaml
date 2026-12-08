@@ -100,8 +100,13 @@ spec:
               cpu: "1"
               memory: 1Gi
           volumeMounts:
-            # Ignis opens every subfolder of /vaults as a vault. The Syncthing folder (vault/) holds the vault Zion/
-            # plus Syncthing's own files, so only Zion/ is mounted: the vault is called "Zion".
+            # Ignis opens every subfolder of /vaults as a vault. The Syncthing folder (vault/) holds the vaults plus
+            # Syncthing's own files, so each vault is mounted on its own (mounting vault/ whole would make its root a
+            # vault too). Each subPath must exist and be owned by UID 1000 first, or the kubelet creates it as root.
+            # TheOracle is the main vault; Zion is being migrated into it and will then be archived (unmounted).
+            - name: data
+              mountPath: /vaults/TheOracle
+              subPath: vault/TheOracle
             - name: data
               mountPath: /vaults/Zion
               subPath: vault/Zion
