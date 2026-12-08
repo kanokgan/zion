@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: oracle-mcp-auth
+    namespace: oracle-mcp
+    labels:
+        app.kubernetes.io/name: oracle-mcp
+        app.kubernetes.io/instance: oracle-mcp-auth
+        app.kubernetes.io/part-of: zion-lab
+type: Opaque
+stringData:
+    bearer-token: ENC[AES256_GCM,data:k9ed59iSdcVZydZor3VabVu58iux/nGPKq/dMogQk1/ilc0+tegeyetUDK+I1HLKPcotXwLoNh4JARszUZqnCA==,iv:571/gJFU4PBg2OL8ofug+x6mEkD9bX+syFpJXB//zpQ=,tag:XaV0zWe2HcpyRQ1aR0/Xzw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBLZzBQVDVXNE9uUHI0R01T
+            SmczOVB4TlphUllhNDlhNEpCRlQxNU5mbmhnCnpFRVVYaWFWTzk5TXY4WFFPczJw
+            N05sbUJ6eFVwKzRTa2VWS29FOExrYzgKLS0tIG9nM2RmL0lVbUhwUmZyUDRCOXln
+            Zzh0aU5raFJBTkt0cHUrVC9CZ3YxbUEK+M0zBKULJm1zTI191VoxCvxib8vXJR2o
+            VCU9EucHSgQyK2Fo5E6/gTzDjthppKv88Xd3Ou2V9GAjCjVbxYh+tA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1v4nsu2yecf96sega4h32sznnurqwdngurhu3vkxmu2v7vr67zc8seq5nqn
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-08T15:32:51Z"
+    mac: ENC[AES256_GCM,data:Jf/Nec9vKPrDAAXnF+I5Z09duYDT0xoS5uBfydWEDN1/gHyBboOzphrO5SF1PHtI3cvbItDZn1Bq9mOWia9CF5pGM46mJUFrS2Zq76BPfxNIpSCjePsDJSpDSFjw8NFQe9/jqk7BgtpSnBgMLxflwrYEObyQLTEg/ZX5qfsC4bs=,iv:c83dJjxw0l+MYm7rVLYcwyfcBHxkpHVQrtOENEikpYA=,tag:R7mKjUDqQErydywdRTx+3Q==,type:str]
+    version: 3.13.3

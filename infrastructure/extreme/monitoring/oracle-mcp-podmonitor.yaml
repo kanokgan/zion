@@ -1,0 +1,26 @@
+# infrastructure/extreme/monitoring/oracle-mcp-podmonitor.yaml
+# Scrapes the `meter` sidecar (Caddy) in front of the Oracle MCP server (docs/services/oracle-mcp.md): every request
+# that reached the server through the NodePort, by status code and method. Kept here rather than in
+# apps/extreme/oracle-mcp/ because the PodMonitor CRD comes from this folder's HelmRelease; the apps Kustomization does
+# not wait for it, so on a rebuild it would fail. Until the namespace exists this simply matches nothing.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: oracle-mcp
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: oracle-mcp-podmonitor
+    app.kubernetes.io/part-of: zion-lab
+spec:
+  namespaceSelector:
+    matchNames:
+      - oracle-mcp
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: oracle-mcp
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      # Short interval so a single short session (a few requests within seconds) still shows up between scrapes.
+      interval: 15s

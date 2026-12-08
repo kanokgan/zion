@@ -1,0 +1,166 @@
+# infrastructure/extreme/monitoring/dashboards/oracle-mcp.yaml
+# Grafana dashboard "Oracle MCP": who calls the TheOracle MCP server and how often, from the `meter` sidecar's Caddy
+# metrics (docs/services/oracle-mcp.md). Picked up by the chart's dashboard sidecar, which watches this namespace for
+# ConfigMaps labelled grafana_dashboard: "1". HTTP requests, not tool calls: one question in claude.ai is usually
+# several requests (initialize, tools/list, one or more tools/call), and the tool name sits in the request body,
+# which these metrics cannot see.
+# Not listed in ../kustomization.yaml until the metric names are confirmed in Prometheus (see the rules file).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-oracle-mcp
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: dashboard-oracle-mcp
+    app.kubernetes.io/part-of: zion-lab
+data:
+  oracle-mcp.json: |
+    {
+      "uid": "oracle-mcp",
+      "title": "Oracle MCP",
+      "tags": ["zion-lab", "oracle-mcp"],
+      "timezone": "Asia/Bangkok",
+      "schemaVersion": 39,
+      "editable": false,
+      "refresh": "1m",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "datasource",
+            "label": "Data source",
+            "type": "datasource",
+            "query": "prometheus",
+            "current": { "text": "Prometheus", "value": "prometheus" }
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Authenticated requests (in range)",
+          "description": "Requests answered 2xx: they carried both tokens, so they came from the claude.ai connector (or a leaked token).",
+          "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "sum(increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\",code=~\"2..\"}[$__range]))", "instant": true }
+          ],
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none", "graphMode": "none" },
+          "fieldConfig": { "defaults": { "unit": "short", "decimals": 0, "noValue": "0" }, "overrides": [] }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Rejected requests (in range)",
+          "description": "401/403 from the server: no valid bearer token. Through the tunnel this means Cloudflare Access was passed; otherwise the LAN.",
+          "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "sum(increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\",code=~\"401|403\"}[$__range]))", "instant": true }
+          ],
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short", "decimals": 0, "noValue": "0",
+              "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Other errors (in range)",
+          "description": "Every other 4xx and 5xx: malformed requests, or the server failing.",
+          "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "sum(increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\",code=~\"4..|5..\",code!~\"401|403\"}[$__range]))", "instant": true }
+          ],
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short", "decimals": 0, "noValue": "0",
+              "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 1 } ] }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Server ready",
+          "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "sum(kube_deployment_status_replicas_available{namespace=\"oracle-mcp\",deployment=\"oracle-mcp\"})", "instant": true }
+          ],
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none" },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "0",
+              "mappings": [ { "type": "value", "options": { "0": { "text": "down" }, "1": { "text": "up" } } } ],
+              "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Requests per minute by status code",
+          "description": "Each bar is one minute. 2xx: authenticated (claude.ai). 401/403: rejected.",
+          "gridPos": { "x": 0, "y": 4, "w": 24, "h": 9 },
+          "interval": "1m",
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "sum by (code) (increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\"}[$__interval]))", "legendFormat": "{{code}}" }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short", "decimals": 0,
+              "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 1, "stacking": { "mode": "normal" } }
+            },
+            "overrides": [
+              { "matcher": { "id": "byRegexp", "options": "^2.*" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } } ] },
+              { "matcher": { "id": "byRegexp", "options": "^40[13]$" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] }
+            ]
+          },
+          "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Requests per minute by method",
+          "description": "POST carries the MCP messages; GET opens an event stream; DELETE ends a session.",
+          "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
+          "interval": "1m",
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "sum by (method) (increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\"}[$__interval]))", "legendFormat": "{{method}}" }
+          ],
+          "fieldConfig": {
+            "defaults": { "unit": "short", "decimals": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } },
+            "overrides": []
+          },
+          "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Response time (POST, p50 and p95)",
+          "description": "GET event streams are left out: they stay open on purpose and would swamp the numbers.",
+          "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "targets": [
+            { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(caddy_http_request_duration_seconds_bucket{namespace=\"oracle-mcp\",server=\"oracle\",method=\"POST\"}[$__rate_interval])))", "legendFormat": "p50" },
+            { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_request_duration_seconds_bucket{namespace=\"oracle-mcp\",server=\"oracle\",method=\"POST\"}[$__rate_interval])))", "legendFormat": "p95" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+          "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+        }
+      ]
+    }

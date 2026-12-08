@@ -9,6 +9,7 @@ resources:
   - helmrelease.yaml
   - rules/homelab-alerts.yaml
   - flux-podmonitor.yaml
+  - oracle-mcp-podmonitor.yaml
   - grafana-tailscale.yaml
   - alertmanager-config.sops.yaml
   - grafana-admin.sops.yaml

@@ -1,0 +1,44 @@
+# apps/extreme/oracle-mcp/vault.yaml
+# The TheOracle vault on the Lenovo's disk: /srv/obsidian/vault/TheOracle, the copy Syncthing keeps in sync and
+# Ignis edits (docs/services/obsidian.md). This is a second PV on part of the same host directory as obsidian-data-pv;
+# a PV is only Kubernetes' record of the storage, and this one is only ever mounted read-only (the claim and the
+# volumeMount are both readOnly in the base), so Syncthing and Ignis stay the only writers.
+# type: Directory makes the pod fail to start if the folder is missing, instead of the kubelet creating an empty,
+# root-owned one. Retain: deleting the claim never touches the files. The capacity is a label, not a quota.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: oracle-vault-pv
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: oracle-vault-pv
+    app.kubernetes.io/part-of: zion-lab
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: oracle-mcp
+    name: oracle-vault
+  hostPath:
+    path: /srv/obsidian/vault/TheOracle
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: oracle-vault
+  namespace: oracle-mcp
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: oracle-vault
+    app.kubernetes.io/part-of: zion-lab
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  volumeName: oracle-vault-pv
+  resources:
+    requests:
+      storage: 5Gi

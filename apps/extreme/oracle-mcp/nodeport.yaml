@@ -1,0 +1,24 @@
+# apps/extreme/oracle-mcp/nodeport.yaml
+# Public path for theoracle.kanokgan.com on the Lenovo: the host's cloudflared (tunnel ubuntu-extreme) cannot resolve
+# cluster DNS, so the server is reachable on a fixed NodePort, here on the host's localhost:30330. The tunnel route
+# points at http://localhost:30330, and the hostname must be behind the Cloudflare Access application first
+# (docs/services/oracle-mcp.md). A NodePort listens on every interface of the node (LAN included): it targets the
+# `meter` proxy, so LAN requests are counted and logged too, and the server's bearer token still applies.
+apiVersion: v1
+kind: Service
+metadata:
+  name: oracle-mcp-nodeport
+  namespace: oracle-mcp
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: oracle-mcp-nodeport
+    app.kubernetes.io/part-of: zion-lab
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: oracle-mcp
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      nodePort: 30330

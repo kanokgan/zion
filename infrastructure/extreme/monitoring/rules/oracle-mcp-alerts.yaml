@@ -1,0 +1,64 @@
+# infrastructure/extreme/monitoring/rules/oracle-mcp-alerts.yaml
+# Telegram notices for the Oracle MCP server (docs/services/oracle-mcp.md), from the `meter` sidecar's Caddy metrics.
+# Only the claude.ai connector holds both tokens, so an authenticated request is claude.ai (or a leaked token).
+#   OracleMcpAccessed: on every use, on purpose (owner's decision, 2026-12-08), so a call you did not make is noticed.
+#     One "firing" message per session of use and one "resolved" after about 5 quiet minutes (Alertmanager groups by
+#     alertname and does not repeat within 12h). Mute it later if the dashboard is enough.
+#   OracleMcpRejected: requests that reached the server without a valid bearer token: someone got past Cloudflare
+#     Access, or something on the LAN is probing port 30330.
+# Each expression has two halves. increase() needs two samples of a series, and Caddy creates a series on the first
+# request with a given status code, so the first burst after a pod start would be missed by increase() alone; the
+# `unless ... offset 5m` half catches series that did not exist five minutes ago.
+# Not listed in ../kustomization.yaml until the metric names are confirmed in Prometheus (repo rule: a rule on a
+# metric that never appears stays silent). Check: docs/services/oracle-mcp.md, "Monitoring".
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: oracle-mcp
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: oracle-mcp-alerts
+    app.kubernetes.io/instance: oracle-mcp
+    app.kubernetes.io/part-of: zion-lab
+spec:
+  groups:
+    - name: oracle-mcp
+      rules:
+        - alert: OracleMcpAccessed
+          expr: |
+            (
+              sum(increase(caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"2.."}[5m])) > 0
+            )
+            or
+            (
+              count(
+                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"2.."}
+                unless
+                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"2.."} offset 5m
+              ) > 0
+            )
+          labels:
+            severity: info
+            namespace: oracle-mcp
+          annotations:
+            summary: "TheOracle was read through the MCP server in the last 5 minutes"
+            description: "Authenticated requests reached theoracle MCP server. If you were not using Claude with the TheOracle connector just now, check the Grafana dashboard 'Oracle MCP' and the meter logs, and rotate both tokens if in doubt."
+        - alert: OracleMcpRejected
+          expr: |
+            (
+              sum(increase(caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"401|403"}[10m])) > 0
+            )
+            or
+            (
+              count(
+                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"401|403"}
+                unless
+                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"401|403"} offset 10m
+              ) > 0
+            )
+          labels:
+            severity: warning
+            namespace: oracle-mcp
+          annotations:
+            summary: "Requests to the Oracle MCP server were rejected (401/403)"
+            description: "Something reached the server without a valid bearer token. Through the tunnel that means it passed Cloudflare Access (service token leaked?); otherwise it came from the LAN. The meter log shows each request; Cf-Connecting-IP is present only on tunnel traffic."

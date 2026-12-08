@@ -1,0 +1,15 @@
+# apps/base/oracle-mcp/kustomization.yaml
+# Cluster-neutral definition of the Oracle MCP server (ADR 0012): markdown-vault-mcp, read-only, on the TheOracle
+# vault, behind a Caddy sidecar that counts and logs every request. The vault volume, the NodePort, the bearer token
+# and the image versions live in apps/<cluster>/oracle-mcp/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: oracle-mcp
+resources:
+  - namespace.yaml
+  - oracle-mcp.yaml
+  - networkpolicy.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: zion-lab
+    includeSelectors: false

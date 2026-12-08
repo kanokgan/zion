@@ -1,0 +1,247 @@
+# apps/base/oracle-mcp/oracle-mcp.yaml
+# The Oracle MCP server (ADR 0012): markdown-vault-mcp (https://github.com/pvliesdonk/markdown-vault-mcp) serves the
+# TheOracle vault to claude.ai over streamable HTTP at /mcp. Read-only: the vault is mounted read-only and the server
+# runs with READ_ONLY=true, so it lists no write tools. The index is kept in memory and rebuilt at each start (seconds
+# for this vault), so the pod holds no state worth keeping.
+#
+# Request path: NodePort (overlay) -> `meter` (Caddy, port 3000) -> markdown-vault-mcp (127.0.0.1:8000).
+# The server has no metrics and logs only failed requests, so Caddy in front counts every request (Prometheus
+# metrics on port 9180, scraped by infrastructure/extreme/monitoring/oracle-mcp-podmonitor.yaml) and writes one JSON
+# access-log line per request. Kubelet probes go straight to port 8000, so they are never counted.
+#
+# SECURITY: this is a public endpoint without an interactive login (docs/services/oracle-mcp.md). Gate 1 is
+# Cloudflare Access (service token); gate 2 is the server's own bearer token, which also covers the LAN, where
+# Cloudflare is not in the path. The image fixes the server's bind address to 0.0.0.0:8000, so port 8000 is reachable
+# inside the cluster too; the bearer token guards it there as well.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: meter
+  namespace: oracle-mcp
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: meter
+data:
+  Caddyfile: |
+    {
+      admin off
+      auto_https off
+      # HTTP metrics are opt-in. Server names become the `server` label on every metric.
+      metrics
+      servers :3000 {
+        name oracle
+      }
+      servers :9180 {
+        name metrics
+      }
+    }
+
+    :3000 {
+      # One JSON line per request on stdout (kubectl logs; Loki later). Caddy already logs Authorization and Cookie
+      # as REDACTED, but not custom headers: x-auth-token carries the Cloudflare service token, so it and the other
+      # Access credentials are removed before the line is written. Cf-Connecting-IP stays: it is present only on
+      # requests that came through Cloudflare, and holds the real client address.
+      log {
+        output stdout
+        format filter {
+          wrap json
+          request>headers>X-Auth-Token delete
+          request>headers>Cf-Access-Client-Id delete
+          request>headers>Cf-Access-Client-Secret delete
+          request>headers>Cf-Access-Jwt-Assertion delete
+        }
+      }
+      reverse_proxy 127.0.0.1:8000 {
+        # Streamable HTTP can answer with a server-sent event stream: pass bytes through as they arrive.
+        flush_interval -1
+      }
+    }
+
+    :9180 {
+      metrics /metrics
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oracle-mcp
+  namespace: oracle-mcp
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: oracle-mcp
+spec:
+  replicas: 1
+  # Recreate: one instance at a time. Not needed while read-only, but keeps the pattern if writes are ever allowed.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: oracle-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: oracle-mcp
+        app.kubernetes.io/instance: oracle-mcp
+        app.kubernetes.io/part-of: zion-lab
+    spec:
+      # The pod never talks to the Kubernetes API: no token is mounted.
+      automountServiceAccountToken: false
+      securityContext:
+        # UID 1000 owns the vault on the host. Starting as non-root also makes the image's entrypoint skip its
+        # root-only steps (user remapping and a recursive chown under /data) and exec the command directly.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oracle-mcp
+          # Tag pinned per cluster in the overlay's `images:` block (upgrade runbook: docs/services/oracle-mcp.md).
+          image: ghcr.io/pvliesdonk/markdown-vault-mcp
+          imagePullPolicy: IfNotPresent
+          # The image's ENTRYPOINT (tini, then docker-entrypoint.sh) is kept; only its CMD is replaced. The emptyDir
+          # mounted over /data/state hides the fastmcp folder the image creates there at build time, and the
+          # non-root entrypoint does not recreate it. Host and port are the image's own fixed values.
+          args:
+            - sh
+            - -c
+            - mkdir -p /data/state/fastmcp && exec markdown-vault-mcp serve --transport http --host 0.0.0.0 --port 8000
+          env:
+            - name: MARKDOWN_VAULT_MCP_SOURCE_DIR
+              value: /data/vault
+            # Default is false. true hides every tool that changes the vault (write, edit, delete, rename, ...).
+            - name: MARKDOWN_VAULT_MCP_READ_ONLY
+              value: "true"
+            # Gate 2. Clients send `Authorization: Bearer <token>`; without it every /mcp request gets 401.
+            - name: MARKDOWN_VAULT_MCP_BEARER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: oracle-mcp-auth
+                  key: bearer-token
+            # No MARKDOWN_VAULT_MCP_INDEX_PATH: the index lives in memory. No EMBEDDING_PROVIDER: keyword (FTS5)
+            # search only, nothing downloaded, no note text sent to an embedding API.
+            - name: MARKDOWN_VAULT_MCP_DEFAULT_SEARCH_MODE
+              value: keyword
+            # Dot paths (.obsidian, .trash, .stfolder) are closed by default and stay closed (NO_ACCESS unset).
+            # Syncthing's conflict copies are ordinary-looking .md files: keep them out of search and listings.
+            - name: MARKDOWN_VAULT_MCP_INDEX_EXCLUDE
+              value: "**/*.sync-conflict-*"
+            # Download links are URLs that work without the bearer token; embeddings are off anyway.
+            - name: MARKDOWN_VAULT_MCP_TOOLS_DENY
+              value: create_download_link,build_embeddings
+            # /health and /health/ready answer without a token: report the status only, not the server version.
+            - name: MARKDOWN_VAULT_MCP_HEALTH_DETAIL
+              value: status
+            - name: MARKDOWN_VAULT_MCP_SERVER_NAME
+              value: TheOracle
+            - name: MARKDOWN_VAULT_MCP_LOG_LEVEL
+              value: INFO
+            - name: TZ
+              value: Asia/Bangkok
+          ports:
+            - name: mcp
+              containerPort: 8000
+          # /health/ready also checks that the state volume is writable. Both endpoints answer without a token.
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: vault
+              mountPath: /data/vault
+              readOnly: true
+            # Key-value store and FastMCP's home; scratch, lost on restart.
+            - name: state
+              mountPath: /data/state
+            - name: tmp
+              mountPath: /tmp
+        - name: meter
+          # Tag pinned per cluster in the overlay's `images:` block.
+          image: caddy
+          imagePullPolicy: IfNotPresent
+          command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+          env:
+            - name: XDG_DATA_HOME
+              value: /data
+            - name: XDG_CONFIG_HOME
+              value: /config
+          ports:
+            - name: http
+              containerPort: 3000
+            - name: metrics
+              containerPort: 9180
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              # The caddy binary carries this file capability; without it in the bounding set exec fails
+              # (same as Obsidian's auth-proxy).
+              add: ["NET_BIND_SERVICE"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: caddyfile
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: caddy-state
+              mountPath: /data
+              subPath: data
+            - name: caddy-state
+              mountPath: /config
+              subPath: config
+      volumes:
+        # Defined in the overlay (a static PV on the host's copy of the vault).
+        - name: vault
+          persistentVolumeClaim:
+            claimName: oracle-vault
+            readOnly: true
+        - name: state
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: caddyfile
+          configMap:
+            name: meter
+        - name: caddy-state
+          emptyDir:
+            sizeLimit: 16Mi

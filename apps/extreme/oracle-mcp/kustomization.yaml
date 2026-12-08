@@ -1,0 +1,20 @@
+# apps/extreme/oracle-mcp/kustomization.yaml
+# The Oracle MCP server on the Lenovo (cluster `extreme`), reading /srv/obsidian/vault/TheOracle read-only. Served at
+# https://theoracle.kanokgan.com/mcp (host cloudflared, tunnel ubuntu-extreme -> localhost:30330 -> nodeport.yaml ->
+# meter -> markdown-vault-mcp), behind a Cloudflare Access application with a service token, plus the server's own
+# bearer token from oracle-mcp-auth.sops.yaml. No Tailscale sidecar: tested on the Lenovo's localhost before the
+# tunnel route exists. No mini standby. Setup, tests and rotation: docs/services/oracle-mcp.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base/oracle-mcp
+  - vault.yaml
+  - nodeport.yaml
+  - oracle-mcp-auth.sops.yaml
+# Image versions: the ONE place to edit for an upgrade (runbook: docs/services/oracle-mcp.md). markdown-vault-mcp
+# ships breaking changes often (6.1 to 8.0 in three weeks): read the release notes before every bump.
+images:
+  - name: ghcr.io/pvliesdonk/markdown-vault-mcp
+    newTag: v8.0.0
+  - name: caddy
+    newTag: 2.11.9-alpine

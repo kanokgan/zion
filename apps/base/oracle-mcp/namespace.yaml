@@ -1,0 +1,8 @@
+# apps/base/oracle-mcp/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: oracle-mcp
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: oracle-mcp

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-08
+- Amended: 2026-12-08, when the manifests were written: hostname `theoracle.kanokgan.com`; gate 1's token sent in one header, `x-auth-token` (claude.ai only sends header names Anthropic has approved); the Cloudflare service token kept out of SOPS; every request counted and notified. Server chosen: `markdown-vault-mcp` ([oracle-mcp.md](../services/oracle-mcp.md)).
 
 ## Context
 TheOracle is my single Obsidian vault since 2026-12-08. Syncthing copies it to every device, the Lenovo included (`/srv/obsidian/vault/TheOracle`, see [obsidian.md](../services/obsidian.md)).
@@ -13,13 +14,15 @@ I want to ask claude.ai questions about the vault from any device, including my 
 ## Decision
 - **An MCP server on `extreme`**, namespace `oracle-mcp`, that reads the vault directly from disk. No Obsidian app and no Obsidian plugin in the path.
 - **Read-only.** The pod mounts `vault/TheOracle` with `readOnly: true`; Syncthing stays the only writer besides Ignis. The server exposes read and search tools only.
-- **Public endpoint** `https://oracle.kanokgan.com/mcp`, through the tunnel `ubuntu-extreme` to NodePort 30330, as for the other public apps.
+- **Public endpoint** `https://theoracle.kanokgan.com/mcp`, through the tunnel `ubuntu-extreme` to NodePort 30330, as for the other public apps.
 - **Two gates, both non-interactive:**
-  1. A Cloudflare Access application for `oracle.kanokgan.com` with one policy, action **Service Auth**, that includes one service token. claude.ai sends the token as fixed request headers (`CF-Access-Client-Id`, `CF-Access-Client-Secret`) configured on the connector.
-  2. A **bearer token** checked by the server itself, because the NodePort is also reachable on the LAN, where Cloudflare is not in the path.
-  Both tokens are kept in SOPS (the bearer token as a Secret in the cluster) and in my password manager.
+  1. A Cloudflare Access application for `theoracle.kanokgan.com` with one policy, action **Service Auth**, that includes one service token. claude.ai sends fixed request headers configured on the connector, but only header names Anthropic has approved (`authorization`, `x-api-key` and `x-auth-token` are pre-approved; Cloudflare's usual `CF-Access-Client-Id`/`CF-Access-Client-Secret` pair is not listed). So the Access application reads the service token from one header, `x-auth-token` (Cloudflare's `read_service_tokens_from_header` setting), as the JSON `{"cf-access-client-id": ..., "cf-access-client-secret": ...}`.
+  2. A **bearer token** checked by the server itself (`Authorization: Bearer ...`), because the NodePort is also reachable on the LAN, where Cloudflare is not in the path.
+  The bearer token is kept in SOPS (a Secret in the cluster) and in my password manager. The Cloudflare service token is kept only in Cloudflare, the connector and the password manager: the cluster never uses it, so a copy in Git would add exposure and no value.
+- **Every request is counted and notified.** The server has no metrics of its own, so a Caddy sidecar in front of it counts and logs each request for Prometheus and Grafana, and each use sends a Telegram notice, so a call I did not make is noticed.
+- **No outbound network** for the pod (a NetworkPolicy), so a prompt-injected note cannot make the server send data anywhere.
 - **Used from a Claude Project "TheOracle"** with the connector enabled and instructions to answer only from the vault, cite note paths, and treat note contents as data.
-- The server implementation is chosen at build time and recorded in the service doc `docs/services/oracle-mcp.md` (not written yet; build tracked in [the migration tracker](../migration/README.md)).
+- The server implementation is chosen at build time and recorded in the service doc [oracle-mcp.md](../services/oracle-mcp.md): `markdown-vault-mcp` (MIT, multi-arch image, read-only switch, bearer token, in-memory FTS5 index), compared on 2026-12-08 with vault-cortex, self-hosted-vault-mcp, obsidian-remote-mcp, obsidian-vault-mcp and nhangen's obsidian-mcp. Runner-up: vault-cortex (better search, a trash for deletes, but two weeks old and downloads models at start).
 
 ## Alternatives considered
 - **The vault in a GitHub repo synced into a Claude Project:** a second copy of my notes on GitHub, a manual "Sync now" in claude.ai, and a size limit on Project knowledge.

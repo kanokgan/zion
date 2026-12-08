@@ -1,0 +1,20 @@
+# apps/base/oracle-mcp/networkpolicy.yaml
+# No outbound traffic at all from this namespace, DNS included. The server only reads the vault from disk and needs
+# nothing from the network: keyword search only, no embedding provider, no model download. Notes can carry prompt
+# injection (clipped web pages), so even if a future version or a bug offered a way to fetch a URL, the pod could not
+# reach anything. Caddy proxies to the server over the pod's loopback, which a NetworkPolicy does not touch.
+# Ingress stays open: cloudflared and the LAN reach it through the NodePort (the bearer token guards it), Prometheus
+# scrapes Caddy's metrics port, and the kubelet probes the server. Replies to those connections are allowed.
+# Enforced by k3s's built-in network policy controller (on unless k3s runs with --disable-network-policy).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-egress
+  namespace: oracle-mcp
+  labels:
+    app.kubernetes.io/name: oracle-mcp
+    app.kubernetes.io/instance: deny-egress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
