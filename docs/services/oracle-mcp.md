@@ -45,7 +45,11 @@ The server itself has no metrics and logs only failed requests, so the `meter` s
   - `OracleMcpAccessed` (info): every use, counted as `POST` requests answered 2xx (only a request with a valid bearer token gets one; a `GET /health` answers 200 without any token, so GETs are left out). One message when requests start, one "resolved" about 5 minutes after they stop. Owner's decision on 2026-12-08: a notice while you are not using Claude means someone else is. Mute it once the pattern is familiar.
   - `OracleMcpRejected` (warning): requests without a valid bearer token. Through the tunnel that means Cloudflare Access was passed (service token leaked); without a `Cf-Connecting-IP` header in the log line it came from the LAN.
 - **What a "request" is:** one question in claude.ai is usually several requests (`initialize`, `tools/list`, then one or more `tools/call`), and claude.ai may call `tools/list` when a chat with the connector opens, without using a tool. Small bursts you did not explicitly trigger are normal; learn the baseline from the dashboard in the first days.
-- **Not in the metrics:** which tool was called. The tool name is inside the request body, which HTTP metrics cannot see. The server's own log has it per call: `fastmcp.middleware.requests` writes `request_started`/`request_completed` with the MCP `method` (`initialize`, `tools/list`, `tools/call`) and the client's self-reported `client_name` (seen 2026-12-09). Per-tool counts in Grafana need those logs in Loki (ADR 0010 stage 5).
+- **Not in the metrics:** which tool was called, and by which client. The tool name is inside the request body, which HTTP metrics cannot see. The server's own log has both: `fastmcp.middleware.requests` writes `request_started` with the MCP `method` and the client's self-reported `client_name`, and `tool_call_started` with the `tool` name. Per-tool and per-client counts in Grafana need those logs in Loki (ADR 0010 stage 5). Until then:
+  ```sh
+  kubectl --context extreme -n oracle-mcp logs deploy/oracle-mcp -c oracle-mcp --since=24h | jq -r 'select(.logger=="fastmcp.middleware.requests" and (.event=="request_started" or .event=="tool_call_started")) | [.ts, .client_name, .method, (.tool // "")] | @tsv'
+  ```
+- **Clients seen** (2026-12-09): `Anthropic/Toolbox` (claude.ai reading the tool list when the connector is added), `Anthropic/ClaudeAI` and `claude-ai` (claude.ai chats), and `claude-code`. **Claude Code loads the claude.ai connectors of the account it is signed in with**, so every Claude Code session on that account can call TheOracle too (first seen 17:29 Bangkok on 2026-12-09: `get_server_info` and `stats`). Allowed by the owner (2026-12-09). To keep it to claude.ai instead, disable it in Claude Code's `/mcp` menu (claude.ai TheOracle, Disable), or turn off all claude.ai connectors in Claude Code with `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Connecting a client is several requests (`server/discover`, `tools/list`, `skills/list`, `prompts/list`, `resources/list`) before any tool is used.
 - **A second, independent view:** Cloudflare Zero Trust logs show what passed the Access application, outside the Lenovo.
 
 Access log, newest last (the `Cf-Connecting-Ip` header is set only on requests that came through Cloudflare, and holds the real client address):
@@ -205,12 +209,14 @@ Needs a new ADR (ADR 0012 rules writes out). The plan that fits this server:
 - One writer per path still holds: nobody else should edit inside Claude's folder while it is writable.
 
 ## Test record
+- 2026-12-09, public (steps 7 to 9): without headers `401` from Cloudflare; Cloudflare's classic service-token headers plus the bearer token `200`; `x-auth-token` refused (Cloudflare's single-header mode accepts only `Authorization`). claude.ai saved the connector with `CF-Access-Client-Id`/`CF-Access-Client-Secret` and connected. Tool calls are logged with their names; the Cloudflare secret is not in the meter log (`grep -ci client-secret` prints 0).
 - 2026-12-09, metrics (step 6): `caddy_http_request_duration_seconds_count` with `server`, `handler`, `code` and `method` labels, as the rules and the dashboard expect; Prometheus scraping every 15 s. The rules and the dashboard were listed in the monitoring kustomization the same day.
 - 2026-12-09, localhost (step 5): pod `2/2 Running` with the read-only root filesystem; 5 of 5 notes indexed; `/health` 200; `initialize` 401 without the token, 200 with it; `tools/list` with no write tools and without the two denied tools (`tool_denylist_active` in the log confirms the names); outbound request from the pod fails at name resolution (NetworkPolicy); every request in the meter log with its status. The Caddyfile loaded (its only warning is formatting: spaces instead of tabs).
 
 ## Open items
 - Telegram delivery is not confirmed (tracker, Monitoring): until it is, watch the alerts in Grafana, Alerting, Alert rules, and test that both alerts reach Telegram once it works.
-- Steps 7 to 9: Cloudflare, claude.ai.
-- Check at the first claude.ai use that `tools/call` log lines carry the tool's name, and note the `client_name` claude.ai reports.
+- The Project `TheOracle` (step 9.2) and a first question answered with a cited note.
+- Decided 2026-12-09: Claude Code may use TheOracle (the 17:29 call was the owner's own session). The connector is account-wide, not limited to the Project: claude.ai has no per-Project connector setting (ADR 0012, Consequences). Revisit if anthropics/claude-ai-mcp#1322 ships.
+- Service token expiry: 1 year from 2026-12-09; put the exact date from Zero Trust here.
 - If the connector fails with an HTML 403, look at Cloudflare's Security events: a bot or WAF rule may be challenging Anthropic's requests before Access.
 - Service token expiry date: record it here when created.
