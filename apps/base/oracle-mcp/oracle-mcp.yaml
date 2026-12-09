@@ -38,14 +38,14 @@ data:
 
     :3000 {
       # One JSON line per request on stdout (kubectl logs; Loki later). Caddy already logs Authorization and Cookie
-      # as REDACTED, but not custom headers: x-auth-token carries the Cloudflare service token, so it and the other
-      # Access credentials are removed before the line is written. Cf-Connecting-IP stays: it is present only on
-      # requests that came through Cloudflare, and holds the real client address.
+      # as REDACTED, but not custom headers: claude.ai sends the Cloudflare service token as CF-Access-Client-Id and
+      # CF-Access-Client-Secret, and Cloudflare may pass them on, so they and the Access JWT are removed before the
+      # line is written. Cf-Connecting-IP stays: it is present only on requests that came through Cloudflare, and
+      # holds the real client address.
       log {
         output stdout
         format filter {
           wrap json
-          request>headers>X-Auth-Token delete
           request>headers>Cf-Access-Client-Id delete
           request>headers>Cf-Access-Client-Secret delete
           request>headers>Cf-Access-Jwt-Assertion delete
@@ -126,9 +126,11 @@ spec:
             # Syncthing's conflict copies are ordinary-looking .md files: keep them out of search and listings.
             - name: MARKDOWN_VAULT_MCP_INDEX_EXCLUDE
               value: "**/*.sync-conflict-*"
-            # Download links are URLs that work without the bearer token; embeddings are off anyway.
+            # Download links are URLs that work without the bearer token; embeddings are off anyway. reindex only
+            # rebuilds the in-memory index (the file watcher already does that on every change), but it is not
+            # annotated read-only, so claude.ai lists it under "Write/delete tools": denied to keep the surface read-only.
             - name: MARKDOWN_VAULT_MCP_TOOLS_DENY
-              value: create_download_link,build_embeddings
+              value: create_download_link,build_embeddings,reindex
             # /health and /health/ready answer without a token: report the status only, not the server version.
             - name: MARKDOWN_VAULT_MCP_HEALTH_DETAIL
               value: status
