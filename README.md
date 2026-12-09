@@ -22,7 +22,7 @@ Two machines each run a single-node k3s cluster built from this repo: the Lenovo
 | Actual Budget | `extreme` ([doc](docs/services/actual.md)) | old stale copy, tailnet only |
 | Obsidian (browser) | `extreme`, behind Cloudflare Access ([doc](docs/services/obsidian.md)) | none |
 | Syncthing | `extreme`, tailnet only ([doc](docs/services/syncthing.md)) | none |
-| Oracle MCP (claude.ai reads the notes vault, read-only) | `extreme`, planned: manifests written, not deployed ([doc](docs/services/oracle-mcp.md), [ADR 0012](docs/decisions/0012-claude-access-to-theoracle-via-mcp.md)) | none |
+| Oracle MCP (claude.ai reads the notes vault, read-only) | `extreme`, deployed, not public yet ([doc](docs/services/oracle-mcp.md), [ADR 0012](docs/decisions/0012-claude-access-to-theoracle-via-mcp.md)) | none |
 | Monitoring | `extreme` ([doc](docs/services/monitoring.md), [ADR 0010](docs/decisions/0010-monitoring.md)) | not started |
 | Plex | native macOS app on the mini ([ADR 0008](docs/decisions/0008-native-media-servers-on-mini.md)); moving to `extreme` ([ADR 0013](docs/decisions/0013-plex-on-extreme.md), proposed, [doc](docs/services/plex.md)) | serves production until the cutover, then stays installed and stopped as the fallback |
 | Jellyfin | native macOS app on the mini ([ADR 0008](docs/decisions/0008-native-media-servers-on-mini.md)) | same |

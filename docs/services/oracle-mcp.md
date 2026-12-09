@@ -2,7 +2,7 @@
 
 A read-only MCP server that lets claude.ai search and read the TheOracle Obsidian vault from any device, the phone and the work laptop included ([ADR 0012](../decisions/0012-claude-access-to-theoracle-via-mcp.md)). Claude connects from Anthropic's cloud, so the server is public on `https://theoracle.kanokgan.com/mcp`, gated by two tokens instead of an interactive login. Every request is counted and logged, and each use of the server sends a Telegram notice.
 
-**Status (2026-12-08): manifests written, not deployed.** Next: the steps under "Setup".
+**Status (2026-12-09): deployed on `extreme`, not public yet.** Localhost tests passed on 2026-12-09 (Setup step 5); next are step 6 (alerts and dashboard), then Cloudflare and claude.ai (steps 7 to 9).
 
 ## What runs where
 
@@ -45,12 +45,12 @@ The server itself has no metrics and logs only failed requests, so the `meter` s
   - `OracleMcpAccessed` (info): every use. One message when requests start, one "resolved" about 5 minutes after they stop. Owner's decision on 2026-12-08: a notice while you are not using Claude means someone else is. Mute it once the pattern is familiar.
   - `OracleMcpRejected` (warning): requests without a valid bearer token. Through the tunnel that means Cloudflare Access was passed (service token leaked); without a `Cf-Connecting-IP` header in the log line it came from the LAN.
 - **What a "request" is:** one question in claude.ai is usually several requests (`initialize`, `tools/list`, then one or more `tools/call`), and claude.ai may call `tools/list` when a chat with the connector opens, without using a tool. Small bursts you did not explicitly trigger are normal; learn the baseline from the dashboard in the first days.
-- **Not visible yet:** which tool was called. The tool name is inside the request body, which HTTP metrics cannot see. Per-tool counts need logs in Grafana (Loki, ADR 0010 stage 5) and a server that logs tool names (check its log during the test, below).
+- **Not in the metrics:** which tool was called. The tool name is inside the request body, which HTTP metrics cannot see. The server's own log has it per call: `fastmcp.middleware.requests` writes `request_started`/`request_completed` with the MCP `method` (`initialize`, `tools/list`, `tools/call`) and the client's self-reported `client_name` (seen 2026-12-09). Per-tool counts in Grafana need those logs in Loki (ADR 0010 stage 5).
 - **A second, independent view:** Cloudflare Zero Trust logs show what passed the Access application, outside the Lenovo.
 
 Access log, newest last (the `Cf-Connecting-Ip` header is set only on requests that came through Cloudflare, and holds the real client address):
 ```sh
-kubectl --context extreme -n oracle-mcp logs deploy/oracle-mcp -c meter --tail=50 | jq -c '{ts: (.ts | floor | todate), status, method: .request.method, uri: .request.uri, cf_ip: .request.headers["Cf-Connecting-Ip"][0], ms: ((.duration * 1000) | floor)}'
+kubectl --context extreme -n oracle-mcp logs deploy/oracle-mcp -c meter --tail=50 | jq -c 'select(.request) | {ts: (.ts | floor | todate), status, method: .request.method, uri: .request.uri, cf_ip: .request.headers["Cf-Connecting-Ip"][0], ms: ((.duration * 1000) | floor)}'
 ```
 
 ## Setup (owner; also the steps for a rebuild)
@@ -111,7 +111,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:30330/mcp -H "
 curl -s -X POST http://localhost:30330/mcp -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SID" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"' | sort -u
 unset TOKEN; rm /tmp/oracle-h
 ```
-Expect `200`, `202`, then a list of read tools (`search`, `read`, `list_documents`, ...) with **no** `write`, `edit`, `append`, `delete`, `rename`, `move_folder` and no `create_download_link`.
+Expect `200`, `202`, then a list of read tools (`search`, `read`, `list_documents`, ...) with **no** `write`, `edit`, `append`, `delete`, `rename`, `move_folder` and no `create_download_link`. On 2026-12-09 (v8.0.0) the list had 40 tools, all read-only: besides search, read and link tools, the `vault_*`, `browse_vault` and `show_context` tools are the interactive-app versions of read and search; `get_history`/`get_diff` need git (not used here); `reindex` rebuilds the in-memory index. If claude.ai picks tools poorly, `MARKDOWN_VAULT_MCP_TOOLS_ALLOW` with a short list is the lever.
 
 Outbound traffic must fail (this uses `exec`, so the owner runs it):
 ```sh
@@ -191,10 +191,11 @@ Needs a new ADR (ADR 0012 rules writes out). The plan that fits this server:
 - Etags (`if_match`) protect against overwriting a note Syncthing just changed.
 - One writer per path still holds: nobody else should edit inside Claude's folder while it is writable.
 
+## Test record
+- 2026-12-09, localhost (step 5): pod `2/2 Running` with the read-only root filesystem; 5 of 5 notes indexed; `/health` 200; `initialize` 401 without the token, 200 with it; `tools/list` with no write tools and without the two denied tools (`tool_denylist_active` in the log confirms the names); outbound request from the pod fails at name resolution (NetworkPolicy); every request in the meter log with its status. The Caddyfile loaded (its only warning is formatting: spaces instead of tabs).
+
 ## Open items
-- Deploy and test (steps 1 to 9).
-- Record whether the server logs tool calls with their names (decides how per-tool counts can be done with Loki later).
-- `TOOLS_DENY` names and the read-only root filesystem are confirmed only by docs, not by a run.
-- The Caddyfile was not validated before the first deploy (step 3).
+- Steps 6 to 9: alerts and dashboard, Cloudflare, claude.ai.
+- Check at the first claude.ai use that `tools/call` log lines carry the tool's name, and note the `client_name` claude.ai reports.
 - If the connector fails with an HTML 403, look at Cloudflare's Security events: a bot or WAF rule may be challenging Anthropic's requests before Access.
 - Service token expiry date: record it here when created.

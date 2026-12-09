@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-08
-- Amended: 2026-12-08, when the manifests were written: hostname `theoracle.kanokgan.com`; gate 1's token sent in one header, `x-auth-token` (claude.ai only sends header names Anthropic has approved); the Cloudflare service token kept out of SOPS; every request counted and notified. Server chosen: `markdown-vault-mcp` ([oracle-mcp.md](../services/oracle-mcp.md)).
+- Amended: 2026-12-08, when the manifests were written (deployed 2026-12-09): hostname `theoracle.kanokgan.com`; gate 1's token sent in one header, `x-auth-token` (claude.ai only sends header names Anthropic has approved); the Cloudflare service token kept out of SOPS; every request counted and notified. Server chosen: `markdown-vault-mcp` ([oracle-mcp.md](../services/oracle-mcp.md)).
 
 ## Context
 TheOracle is my single Obsidian vault since 2026-12-08. Syncthing copies it to every device, the Lenovo included (`/srv/obsidian/vault/TheOracle`, see [obsidian.md](../services/obsidian.md)).
