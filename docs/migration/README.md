@@ -43,7 +43,7 @@ Found on `zion-old` and decided when it was wiped on 2026-10-17:
 | Rebuild the Lenovo in place, clusters named after machines | accepted | 0009 |
 | Monitoring | accepted | 0010 |
 | GitHub backup as portable bare mirrors | accepted | 0011 |
-| claude.ai read-only access to the TheOracle vault (MCP) | accepted (amended 2026-12-08), manifests written, not deployed | 0012 |
+| claude.ai read-only access to the TheOracle vault (MCP) | accepted (amended 2026-12-08), live since 2026-12-09 | 0012 |
 | Plex on `extreme` | proposed | 0013 |
 | Ingress / DNS pattern (Tailscale + kanokgan.com) | undecided (the pattern works today) | - |
 | NAS storage pattern | undecided | - |
