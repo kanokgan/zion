@@ -2,7 +2,9 @@
 
 A read-only MCP server that lets claude.ai search and read the TheOracle Obsidian vault from any device, the phone and the work laptop included ([ADR 0012](../decisions/0012-claude-access-to-theoracle-via-mcp.md)). Claude connects from Anthropic's cloud, so the server is public on `https://theoracle.kanokgan.com/mcp`, gated by two tokens instead of an interactive login. Every request is counted and logged, and each use of the server sends a Telegram notice.
 
-**Status (2026-12-09): live.** Deployed on `extreme`, public behind Cloudflare Access, the claude.ai connector connected. Left: the Project, a first real question, Telegram delivery (see "Open items").
+**Status (2026-12-09): parked at 0 replicas.** It went live on `extreme` the same day (public behind Cloudflare Access, the claude.ai connector connected and tested), then was turned off because the goal, learning to build and run an MCP server, was met. Only the Deployment is at 0; the namespace, Secret, PV/PVC, NodePort, Cloudflare Access application, tunnel route and monitoring all stay. The vault reaches claude.ai through Claude Desktop's local folder access in the meantime.
+
+**Turn it back on:** delete the `replicas` block in `apps/extreme/oracle-mcp/kustomization.yaml`, push, then run "Verify" below and re-add the connector in claude.ai (step 9) if it was removed. Check that the service token has not expired (Open items).
 
 ## What runs where
 
@@ -216,6 +218,7 @@ Needs a new ADR (ADR 0012 rules writes out). The plan that fits this server:
 - 2026-12-09, localhost (step 5): pod `2/2 Running` with the read-only root filesystem; 5 of 5 notes indexed; `/health` 200; `initialize` 401 without the token, 200 with it; `tools/list` with no write tools and without the two denied tools (`tool_denylist_active` in the log confirms the names); outbound request from the pod fails at name resolution (NetworkPolicy); every request in the meter log with its status. The Caddyfile loaded (its only warning is formatting: spaces instead of tabs).
 
 ## Open items
+- Parked since 2026-12-09 (see Status). The items below apply when it is turned back on.
 - Telegram delivery is not confirmed (tracker, Monitoring): until it is, watch the alerts in Grafana, Alerting, Alert rules, and test that both alerts reach Telegram once it works.
 - The Project `TheOracle` (step 9.2) and a first question answered with a cited note.
 - Decided 2026-12-09: Claude Code may use TheOracle (the 17:29 call was the owner's own session). The connector is account-wide, not limited to the Project: claude.ai has no per-Project connector setting (ADR 0012, Consequences). Revisit if anthropics/claude-ai-mcp#1322 ships.

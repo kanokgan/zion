@@ -4,8 +4,14 @@
 # meter -> markdown-vault-mcp), behind a Cloudflare Access application with a service token, plus the server's own
 # bearer token from oracle-mcp-auth.sops.yaml. No Tailscale sidecar: tested on the Lenovo's localhost before the
 # tunnel route exists. No mini standby. Setup, tests and rotation: docs/services/oracle-mcp.md.
+#
+# Parked at 0 replicas since 2026-12-09: the learning goal is met. Everything else stays (namespace, Secret, PV/PVC,
+# NodePort, monitoring), so turning it back on is deleting the `replicas` block below.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+replicas:
+  - name: oracle-mcp
+    count: 0
 resources:
   - ../../base/oracle-mcp
   - vault.yaml
