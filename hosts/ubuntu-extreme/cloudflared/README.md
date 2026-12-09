@@ -7,6 +7,7 @@ Public access for the Lenovo, like the mini's (`hosts/macos-mini/README.md`): `c
 | `immich.kanokgan.com` | `http://localhost:30283` | [immich.md](../../../docs/services/immich.md) |
 | `actual.kanokgan.com` | `http://localhost:30506` | [actual.md](../../../docs/services/actual.md) |
 | `obsidian.kanokgan.com` | `http://localhost:30320` | behind a Cloudflare Access policy, which must exist before the route ([obsidian.md](../../../docs/services/obsidian.md)) |
+| `theoracle.kanokgan.com` | `http://localhost:30330` | Oracle MCP for claude.ai, since 2026-12-09; behind a Cloudflare Access application with a Service Auth policy (one service token), which must exist before the route ([oracle-mcp.md](../../../docs/services/oracle-mcp.md)) |
 
 ## Setup (once, run by the owner)
 

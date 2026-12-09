@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-08
-- Amended: 2026-12-08, when the manifests were written (deployed 2026-12-09): hostname `theoracle.kanokgan.com`; gate 1's token sent in one header, `x-auth-token` (claude.ai only sends header names Anthropic has approved); the Cloudflare service token kept out of SOPS; every request counted and notified. Server chosen: `markdown-vault-mcp` ([oracle-mcp.md](../services/oracle-mcp.md)).
+- Amended: 2026-12-08, when the manifests were written (deployed 2026-12-09): hostname `theoracle.kanokgan.com`; the Cloudflare service token kept out of SOPS; every request counted and notified. Server chosen: `markdown-vault-mcp` ([oracle-mcp.md](../services/oracle-mcp.md)).
 
 ## Context
 TheOracle is my single Obsidian vault since 2026-12-08. Syncthing copies it to every device, the Lenovo included (`/srv/obsidian/vault/TheOracle`, see [obsidian.md](../services/obsidian.md)).
@@ -16,7 +16,7 @@ I want to ask claude.ai questions about the vault from any device, including my 
 - **Read-only.** The pod mounts `vault/TheOracle` with `readOnly: true`; Syncthing stays the only writer besides Ignis. The server exposes read and search tools only.
 - **Public endpoint** `https://theoracle.kanokgan.com/mcp`, through the tunnel `ubuntu-extreme` to NodePort 30330, as for the other public apps.
 - **Two gates, both non-interactive:**
-  1. A Cloudflare Access application for `theoracle.kanokgan.com` with one policy, action **Service Auth**, that includes one service token. claude.ai sends fixed request headers configured on the connector, but only header names Anthropic has approved (`authorization`, `x-api-key` and `x-auth-token` are pre-approved; Cloudflare's usual `CF-Access-Client-Id`/`CF-Access-Client-Secret` pair is not listed). So the Access application reads the service token from one header, `x-auth-token` (Cloudflare's `read_service_tokens_from_header` setting), as the JSON `{"cf-access-client-id": ..., "cf-access-client-secret": ...}`.
+  1. A Cloudflare Access application for `theoracle.kanokgan.com` with one policy, action **Service Auth**, that includes one service token. claude.ai sends the token as fixed request headers configured on the connector (`CF-Access-Client-Id`, `CF-Access-Client-Secret`). claude.ai sends only header names Anthropic has approved; these two were accepted when the connector was saved on 2026-12-09. Not possible, for the record: Cloudflare's single-header mode (`read_service_tokens_from_header`) accepts only the name `Authorization`, which gate 2 already uses.
   2. A **bearer token** checked by the server itself (`Authorization: Bearer ...`), because the NodePort is also reachable on the LAN, where Cloudflare is not in the path.
   The bearer token is kept in SOPS (a Secret in the cluster) and in my password manager. The Cloudflare service token is kept only in Cloudflare, the connector and the password manager: the cluster never uses it, so a copy in Git would add exposure and no value.
 - **Every request is counted and notified.** The server has no metrics of its own, so a Caddy sidecar in front of it counts and logs each request for Prometheus and Grafana, and each use sends a Telegram notice, so a call I did not make is noticed.
