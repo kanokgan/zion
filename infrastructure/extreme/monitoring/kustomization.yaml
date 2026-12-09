@@ -10,6 +10,8 @@ resources:
   - rules/homelab-alerts.yaml
   - flux-podmonitor.yaml
   - oracle-mcp-podmonitor.yaml
+  - rules/oracle-mcp-alerts.yaml
+  - dashboards/oracle-mcp.yaml
   - grafana-tailscale.yaml
   - alertmanager-config.sops.yaml
   - grafana-admin.sops.yaml

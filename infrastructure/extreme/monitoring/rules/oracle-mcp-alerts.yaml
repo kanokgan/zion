@@ -6,11 +6,12 @@
 #     alertname and does not repeat within 12h). Mute it later if the dashboard is enough.
 #   OracleMcpRejected: requests that reached the server without a valid bearer token: someone got past Cloudflare
 #     Access, or something on the LAN is probing port 30330.
+# "Authenticated" means POST answered 2xx: every MCP message is a POST, and a POST gets 2xx only with a valid bearer
+# token. A GET of /health answers 200 without any token (seen in the first test, 2026-12-09), so GETs are not counted.
 # Each expression has two halves. increase() needs two samples of a series, and Caddy creates a series on the first
 # request with a given status code, so the first burst after a pod start would be missed by increase() alone; the
 # `unless ... offset 5m` half catches series that did not exist five minutes ago.
-# Not listed in ../kustomization.yaml until the metric names are confirmed in Prometheus (repo rule: a rule on a
-# metric that never appears stays silent). Check: docs/services/oracle-mcp.md, "Monitoring".
+# Metric names and labels confirmed against the live meter on 2026-12-09 (docs/services/oracle-mcp.md, step 6).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -27,14 +28,14 @@ spec:
         - alert: OracleMcpAccessed
           expr: |
             (
-              sum(increase(caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"2.."}[5m])) > 0
+              sum(increase(caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",method="POST",code=~"2.."}[5m])) > 0
             )
             or
             (
               count(
-                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"2.."}
+                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",method="POST",code=~"2.."}
                 unless
-                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",code=~"2.."} offset 5m
+                caddy_http_request_duration_seconds_count{namespace="oracle-mcp",server="oracle",method="POST",code=~"2.."} offset 5m
               ) > 0
             )
           labels:

@@ -4,7 +4,7 @@
 # ConfigMaps labelled grafana_dashboard: "1". HTTP requests, not tool calls: one question in claude.ai is usually
 # several requests (initialize, tools/list, one or more tools/call), and the tool name sits in the request body,
 # which these metrics cannot see.
-# Not listed in ../kustomization.yaml until the metric names are confirmed in Prometheus (see the rules file).
+# Metric names and labels confirmed against the live meter on 2026-12-09.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -42,11 +42,11 @@ data:
           "id": 1,
           "type": "stat",
           "title": "Authenticated requests (in range)",
-          "description": "Requests answered 2xx: they carried both tokens, so they came from the claude.ai connector (or a leaked token).",
+          "description": "MCP messages (POST) answered 2xx: they carried both tokens, so they came from the claude.ai connector (or a leaked token). GETs of /health need no token and are not counted.",
           "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
           "targets": [
-            { "refId": "A", "expr": "sum(increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\",code=~\"2..\"}[$__range]))", "instant": true }
+            { "refId": "A", "expr": "sum(increase(caddy_http_request_duration_seconds_count{namespace=\"oracle-mcp\",server=\"oracle\",method=\"POST\",code=~\"2..\"}[$__range]))", "instant": true }
           ],
           "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none", "graphMode": "none" },
           "fieldConfig": { "defaults": { "unit": "short", "decimals": 0, "noValue": "0" }, "overrides": [] }

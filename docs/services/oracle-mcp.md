@@ -42,7 +42,7 @@ The server itself has no metrics and logs only failed requests, so the `meter` s
 - **Metrics:** `caddy_http_request_duration_seconds_count` (and `_bucket`) with labels `server="oracle"`, `code`, `method`, scraped every 15 s.
 - **Dashboard "Oracle MCP"** (Grafana): authenticated requests, rejected requests and other errors over the time range, whether the server is up, requests per minute by status code and by method, POST response times.
 - **Telegram:**
-  - `OracleMcpAccessed` (info): every use. One message when requests start, one "resolved" about 5 minutes after they stop. Owner's decision on 2026-12-08: a notice while you are not using Claude means someone else is. Mute it once the pattern is familiar.
+  - `OracleMcpAccessed` (info): every use, counted as `POST` requests answered 2xx (only a request with a valid bearer token gets one; a `GET /health` answers 200 without any token, so GETs are left out). One message when requests start, one "resolved" about 5 minutes after they stop. Owner's decision on 2026-12-08: a notice while you are not using Claude means someone else is. Mute it once the pattern is familiar.
   - `OracleMcpRejected` (warning): requests without a valid bearer token. Through the tunnel that means Cloudflare Access was passed (service token leaked); without a `Cf-Connecting-IP` header in the log line it came from the LAN.
 - **What a "request" is:** one question in claude.ai is usually several requests (`initialize`, `tools/list`, then one or more `tools/call`), and claude.ai may call `tools/list` when a chat with the connector opens, without using a tool. Small bursts you did not explicitly trigger are normal; learn the baseline from the dashboard in the first days.
 - **Not in the metrics:** which tool was called. The tool name is inside the request body, which HTTP metrics cannot see. The server's own log has it per call: `fastmcp.middleware.requests` writes `request_started`/`request_completed` with the MCP `method` (`initialize`, `tools/list`, `tools/call`) and the client's self-reported `client_name` (seen 2026-12-09). Per-tool counts in Grafana need those logs in Loki (ADR 0010 stage 5).
@@ -192,6 +192,7 @@ Needs a new ADR (ADR 0012 rules writes out). The plan that fits this server:
 - One writer per path still holds: nobody else should edit inside Claude's folder while it is writable.
 
 ## Test record
+- 2026-12-09, metrics (step 6): `caddy_http_request_duration_seconds_count` with `server`, `handler`, `code` and `method` labels, as the rules and the dashboard expect; Prometheus scraping every 15 s. The rules and the dashboard were listed in the monitoring kustomization the same day.
 - 2026-12-09, localhost (step 5): pod `2/2 Running` with the read-only root filesystem; 5 of 5 notes indexed; `/health` 200; `initialize` 401 without the token, 200 with it; `tools/list` with no write tools and without the two denied tools (`tool_denylist_active` in the log confirms the names); outbound request from the pod fails at name resolution (NetworkPolicy); every request in the meter log with its status. The Caddyfile loaded (its only warning is formatting: spaces instead of tabs).
 
 ## Open items
