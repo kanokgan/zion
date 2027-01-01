@@ -1,0 +1,52 @@
+# hosts/macos-mini/tailscale-proxies/compose.yaml
+# Tailnet front doors for the native Plex and Jellyfin on the mini (backup path
+# for plex./jellyfin.kanokgan.com). One Tailscale container per app: each joins
+# the tailnet as its own device and proxies HTTPS to the host app through
+# host.docker.internal. Userspace networking: no /dev/net/tun, no privileges.
+# Not managed by Flux (host-level, see ../README.md).
+#
+# Secrets: TS_AUTHKEY comes from a gitignored `.env` next to this file
+# (copy env.template). Never commit it.
+
+x-tailscale: &tailscale
+  image: tailscale/tailscale:${TS_VERSION:?set TS_VERSION in .env}
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &tailscale-env
+    TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY in .env}
+    TS_USERSPACE: "true"
+    TS_STATE_DIR: /var/lib/tailscale
+  mem_limit: 128m
+  cpus: 0.5
+  labels:
+    app.kubernetes.io/part-of: zion-lab
+
+services:
+  plex:
+    <<: *tailscale
+    container_name: macos-mini-plex
+    hostname: macos-mini-plex
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: macos-mini-plex
+      TS_SERVE_CONFIG: /config/plex.json
+    volumes:
+      - plex-state:/var/lib/tailscale
+      - ./serve/plex.json:/config/plex.json:ro
+
+  jellyfin:
+    <<: *tailscale
+    container_name: macos-mini-jellyfin
+    hostname: macos-mini-jellyfin
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: macos-mini-jellyfin
+      TS_SERVE_CONFIG: /config/jellyfin.json
+    volumes:
+      - jellyfin-state:/var/lib/tailscale
+      - ./serve/jellyfin.json:/config/jellyfin.json:ro
+
+volumes:
+  plex-state:
+  jellyfin-state:
